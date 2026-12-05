@@ -3422,26 +3422,34 @@ h2 {
 
 
 
-/* Community page layout: consistent side gutters and vertical rhythm */
+/* Community page layout: align every panel to the global search-bar edges */
 .comm-page{
   box-sizing:border-box;
   width:100%;
-  padding:8px 14px 24px;
+  padding:8px 0 24px;
   display:flex;
   flex-direction:column;
   gap:12px;
 }
-.comm-page>*{box-sizing:border-box;min-width:0;width:100%}
-.comm-page .comm-hero{margin:0 0 4px}
-.comm-page h2{margin:2px 4px 0;width:auto}
-.comm-page>.field{margin:0;width:100%;min-height:54px}
-.comm-page .comm-filter{margin:0;width:100%;display:flex;flex-wrap:wrap;gap:6px;padding:6px}
+.comm-page>*{
+  box-sizing:border-box;
+  min-width:0;
+  width:calc(100% - 32px)!important;
+  margin-left:auto!important;
+  margin-right:auto!important;
+}
+.comm-page .comm-hero{margin-top:0!important;margin-bottom:4px!important}
+.comm-page h2{width:calc(100% - 32px)!important;margin-top:2px!important;margin-bottom:0!important}
+.comm-page>.field{min-height:54px}
+.comm-page .comm-filter{display:flex;flex-wrap:wrap;gap:6px;padding:6px}
 .comm-page .comm-filter button{flex:1 1 calc(50% - 6px);min-width:0;border-radius:14px}
-.comm-page .comm-card{margin:0;width:100%}
-.comm-page .sec{margin:4px 4px 0;width:auto}
-.comm-page .comm-empty{margin:0;width:100%;padding:34px 18px}
+.comm-page .comm-card{margin-top:0!important;margin-bottom:0!important}
+.comm-page .sec{margin-top:4px!important;margin-bottom:0!important}
+.comm-page .comm-empty{padding:34px 18px}
 @media(max-width:380px){
-  .comm-page{padding-inline:12px;gap:10px}
+  .comm-page{gap:10px}
+  .comm-page>*{width:calc(100% - 28px)!important}
+  .comm-page h2{width:calc(100% - 28px)!important}
   .comm-page .comm-hero{padding:14px;gap:10px}
   .comm-page .comm-hero .pill{padding-inline:14px}
 }
