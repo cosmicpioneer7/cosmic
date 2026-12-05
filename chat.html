@@ -4560,6 +4560,7 @@ function render() {
     const p = t.querySelector('.tp .badge');
     p && p.remove();
     if (t.dataset.k === 'chats' && un && ST.badgeCount) t.querySelector('.tp').append(el('span', { class: 'badge' }, un));
+    if (t.dataset.k === 'friends' && R.length) t.querySelector('.tp').append(el('span', { class: 'badge' }, R.length > 99 ? '99+' : R.length));
   });
   $('#app').classList.toggle('no-search', tab === 'profile');
   const showFab = (tab === 'chats' || tab === 'comm') && !q;
@@ -6020,19 +6021,47 @@ function framer(file, done) {
   im.src = url;
 }
 
+async function persistProfilePhoto(dataUrl) {
+  if (!sb || !activeUserId) return toast('Please sign in again before changing your photo.');
+  try {
+    const response = await fetch(dataUrl);
+    const blob = await response.blob();
+    if (!blob.type.startsWith('image/')) throw new Error('Please choose a valid image.');
+    if (blob.size > 5 * 1024 * 1024) throw new Error('Profile photos must be smaller than 5 MB.');
+    const path = activeUserId + '/' + Date.now() + '-' + (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)) + '.jpg';
+    const { error: uploadError } = await sb.storage.from('cosmic-profile-avatars').upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: false });
+    if (uploadError) throw uploadError;
+    const { data: publicData } = sb.storage.from('cosmic-profile-avatars').getPublicUrl(path);
+    const avatarUrl = publicData.publicUrl;
+    const { error: updateError } = await sb.from('profiles').update({ avatar_url: avatarUrl, updated_at: new Date().toISOString() }).eq('id', activeUserId);
+    if (updateError) {
+      await sb.storage.from('cosmic-profile-avatars').remove([path]).catch(() => {});
+      throw updateError;
+    }
+    P.img = avatarUrl; P.file = null;
+    U.me = { ...(U.me || {}), n: P.name, username: P.user, img: avatarUrl, on: true };
+    syncProfileTab(); haptic('success'); toast('Profile photo saved and synced'); render();
+  } catch (e) {
+    console.error('Profile photo upload failed:', e);
+    const msg = /bucket/i.test(e.message || '') ? 'Profile photo storage is not configured. Apply the profile avatar SQL migration first.' : (e.message || 'Could not save profile photo.');
+    toast(msg);
+  }
+}
+
 let EDIT_JUMP = false;
 function vProfile(v) {
   const nm = el('input', { class: 'field', value: P.name, placeholder: 'Name' });
   const bio = el('input', { class: 'field', value: P.bio, placeholder: 'About' });
   const un = el('input', { class: 'field', value: P.user || 'cosmic_you', placeholder: 'Username' });
   const pf = el('input', { type: 'file', accept: 'image/*', hidden: true });
-  const removeProfilePhoto = () => {
-    P.img = null;
-    P.file = null;
-    syncProfileTab();
-    haptic('heavy');
-    toast('Profile photo removed');
-    render();
+  const removeProfilePhoto = async () => {
+    if (!sb || !activeUserId) return toast('Please sign in again before changing your photo.');
+    try {
+      const { error } = await sb.from('profiles').update({ avatar_url: null, updated_at: new Date().toISOString() }).eq('id', activeUserId);
+      if (error) throw error;
+      P.img = null; P.file = null; U.me = { ...(U.me || {}), n: P.name, username: P.user, img: '', on: true };
+      syncProfileTab(); haptic('heavy'); toast('Profile photo removed'); render();
+    } catch (e) { console.error('Profile photo removal failed:', e); toast(e.message || 'Could not remove profile photo.'); }
   };
   const openPhotoOptions = () => {
     if (!P.img) {
@@ -6046,7 +6075,7 @@ function vProfile(v) {
       row(ic('plus'), 'Upload new photo', 'Choose a picture from your device', null, () => closeSheet(() => pf.click())),
       P.file ? row(ic('edit'), 'Adjust photo position', 'Move or zoom your current photo', null, () => {
         document.querySelectorAll('.modal').forEach(m => m.remove());
-        framer(P.file, d => { P.img = d; syncProfileTab(); render(); });
+        framer(P.file, d => { persistProfilePhoto(d); });
       }) : null,
       rmRow
     );
@@ -6057,7 +6086,7 @@ function vProfile(v) {
     pf.value = '';
     if (f) {
       P.file = f;
-      framer(f, d => { P.img = d; syncProfileTab(); haptic('success'); toast('Profile photo updated'); render(); });
+      framer(f, d => { persistProfilePhoto(d); });
     }
   };
   const stat = (n, l) => el('div', {}, el('b', {}, n), l);
@@ -6349,6 +6378,21 @@ function setupCosmicPresence() {
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships', filter: 'user_high=eq.' + activeUserId }, async () => {
       try { await loadFriends(); } catch (e) { console.warn('Friend list sync failed:', e); }
+    })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, payload => {
+      const profile = payload.new;
+      if (!profile || !profile.id) return;
+      const existing = U[profile.id] || {};
+      U[profile.id] = { ...existing, n: profile.display_name || profile.username || existing.n || 'Cosmic user',
+        username: profile.username || existing.username, user: profile.username || existing.user,
+        img: profile.avatar_url || '', bio: profile.bio || '', on: existing.on || false };
+      if (profile.id === activeUserId) {
+        P.name = profile.display_name || P.name; P.user = profile.username || P.user;
+        P.username = P.user; P.bio = profile.bio || ''; P.img = profile.avatar_url || null;
+        U.me = { ...(U.me || {}), n: P.name, username: P.user, img: P.img, on: true };
+        syncProfileTab();
+      }
+      if (!$('#app').hidden) render();
     })
     .subscribe(async status => {
       cosmicPresenceReady = status === 'SUBSCRIBED';
