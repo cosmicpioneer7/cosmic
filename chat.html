@@ -4090,7 +4090,7 @@ function userProfileSheet(k, backFn) {
   const top = el('div', { class: 'ginfo' },
     hasStory ? el('div', { class: 'ring' }, bigAv) : bigAv,
     el('b', { class: 'gname' }, u.n),
-    el('small', {}, '@' + (u.user || u.n.toLowerCase())),
+    el('small', {}, '@' + (u.username || u.user || u.n.toLowerCase())),
     el('small', { style: u.on ? 'color:var(--accent)' : '' }, u.on ? 'Online' : (u.seen || 'Offline')),
     hasStory ? btn('View story', () => closeSheet(() => viewStory(k)), 1) : null
   );
@@ -4098,28 +4098,24 @@ function userProfileSheet(k, backFn) {
   const actions = el('div', { class: 'ac', style: 'justify-content:center;margin:4px 18px' },
     btn('Message', () => closeSheet(() => dm(k))),
     isFriend
-      ? btn('Remove friend', () => {
-          F.delete(k);
-          haptic('heavy');
-          toast('Removed ' + u.n + ' from friends');
-          render();
-          userProfileSheet(k, backFn);
+      ? btn('Remove friend', async () => {
+          try {
+            const low = [activeUserId, k].sort()[0], high = [activeUserId, k].sort()[1];
+            const { error } = await sb.from('friendships').delete().eq('user_low', low).eq('user_high', high);
+            if (error) throw error;
+            await loadFriends();
+            toast('Removed ' + u.n + ' from friends');
+            userProfileSheet(k, backFn);
+          } catch (e) { toast(e.message || 'Could not remove friend.'); }
         }, 1)
       : isReqIn
-        ? btn('Accept request', () => {
-            F.add(k);
-            R = R.filter(x => x !== k);
-            haptic('success');
-            toast(u.n + ' is now your friend');
-            render();
-            userProfileSheet(k, backFn);
-          })
-        : btn(isReqOut ? 'Requested' : 'Add friend', () => {
+        ? btn('Accept request', () => respondFriendRequest((window.COSMIC_FRIEND_REQUESTS || []).find(x => x.sender_id === k)?.id, true))
+        : btn(isReqOut ? 'Requested' : 'Add friend', async () => {
             if (isReqOut) return;
-            S.add(k);
-            haptic('success');
+            const { error } = await sb.from('friend_requests').insert({ sender_id: activeUserId, recipient_id: k });
+            if (error) return toast(error.message || 'Could not send friend request.');
+            await loadFriends();
             toast('Friend request sent to ' + u.n);
-            render();
             userProfileSheet(k, backFn);
           }, isReqOut)
   );
@@ -4143,9 +4139,13 @@ function userProfileSheet(k, backFn) {
   );
 }
 
-const rowPerson = k => F.has(k)
-  ? row(av(U[k].n, U[k].on), U[k].n, U[k].on ? 'Online' : 'Offline', btn('Message', () => dm(k)), () => userProfileSheet(k))
-  : row(av(U[k].n), U[k].n, S.has(k) ? 'Request sent' : 'Suggested for you', btn(S.has(k) ? 'Requested' : 'Add friend', () => { S.add(k); haptic('success'); toast('Friend request sent'); render(); }, S.has(k)), () => userProfileSheet(k));
+const rowPerson = k => row(
+  av(U[k]?.n || 'Cosmic user', U[k]?.on, 42, U[k]?.img),
+  U[k]?.n || 'Cosmic user',
+  U[k]?.on ? 'Online' : (S.has(k) ? 'Request sent' : 'Offline'),
+  btn('Message', () => dm(k)),
+  () => userProfileSheet(k)
+);
 
 const COSMIC_MEDIA_MARKER = '[[COSMIC_MEDIA_V1]]';
 function mapDbMessage(row) {
@@ -4604,12 +4604,26 @@ function vChats(v) {
 }
 
 function vFriends(v) {
+  const incoming = window.COSMIC_FRIEND_REQUESTS || [];
   v.replaceChildren(
     el('h2', {}, T('Friends')),
     addUser(),
     ...storyTray(),
-    ...sec('Requests', R.map(k => row(av(U[k].n, U[k].on), U[k].n, 'Wants to be friends', el('div', { class: 'ac' }, btn('Accept', () => { F.add(k); R = R.filter(x => x !== k); haptic('success'); toast(U[k].n + ' is now your friend'); render(); }), btn('Decline', () => { R = R.filter(x => x !== k); haptic('soft'); render(); }, 1)), () => userProfileSheet(k)))),
+    ...sec('Friend requests', incoming.map(request => {
+      const person = U[request.sender_id] || { n:'Cosmic user', username:'user' };
+      return row(
+        av(person.n, person.on, 42, person.img),
+        person.n,
+        '@' + (person.username || 'user') + ' · Wants to be friends',
+        el('div', { class:'ac' },
+          btn('Accept', () => respondFriendRequest(request.id, true)),
+          btn('Decline', () => respondFriendRequest(request.id, false), 1)
+        ),
+        () => userProfileSheet(request.sender_id)
+      );
+    })),
     ...sec('Your friends', [...F].map(rowPerson)),
+    !incoming.length && !F.size ? el('p', { class:'empty' }, 'No friend requests or friends yet. Add someone by username.') : null
   );
 }
 
@@ -5256,22 +5270,95 @@ setInterval(() => {
 }, 1000);
 
 const addUser = () => {
-  const i = el('input', { class: 'field', placeholder: 'Add friend by @username' });
-  const go = () => {
-    const q = i.value.trim().replace(/^@/, '').toLowerCase();
-    const k = Object.keys(U).find(x => x !== 'me' && U[x].n.toLowerCase() === q);
-    if (!k) { haptic('warn'); return toast('No user found with that username'); }
-    if (F.has(k)) { haptic('soft'); return toast('Already friends'); }
-    S.add(k);
-    haptic('success');
-    toast('Friend request sent to @' + q);
-    render();
+  const input = el('input', { class: 'field', placeholder: 'Add friend by @username', autocapitalize: 'none', spellcheck: false });
+  const send = async () => {
+    const username = input.value.trim().replace(/^@/, '').toLowerCase();
+    if (!/^[a-z][a-z0-9_]{2,19}$/.test(username)) return toast('Enter a valid username.');
+    if (!activeUserId) return toast('Please sign in again.');
+    try {
+      const { data: person, error: lookupError } = await sb.from('profiles')
+        .select('id,username,display_name,avatar_url,bio').eq('username', username).maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!person) return toast('No user found with that username.');
+      if (person.id === activeUserId) return toast("You can't add yourself.");
+      if (F.has(person.id)) return toast('Already friends.');
+      const { data: pending, error: pendingError } = await sb.from('friend_requests')
+        .select('id,sender_id,recipient_id')
+        .or('and(sender_id.eq.' + activeUserId + ',recipient_id.eq.' + person.id + '),and(sender_id.eq.' + person.id + ',recipient_id.eq.' + activeUserId + ')')
+        .eq('status', 'pending').limit(1);
+      if (pendingError) throw pendingError;
+      if (pending && pending.length) {
+        const existing = pending[0];
+        if (existing.sender_id === person.id) {
+          await respondFriendRequest(existing.id, true);
+          return;
+        }
+        return toast('Friend request already sent.');
+      }
+      const { error: insertError } = await sb.from('friend_requests').insert({ sender_id: activeUserId, recipient_id: person.id });
+      if (insertError) throw insertError;
+      U[person.id] = { n: person.display_name || person.username, username: person.username, user: person.username, img: person.avatar_url || '', bio: person.bio || '', on: false };
+      await loadFriends();
+      haptic('success');
+      toast('Friend request sent to @' + username);
+      input.value = '';
+    } catch (e) {
+      console.error('Friend request send failed:', e);
+      toast(e.message || 'Could not send friend request.');
+    }
   };
-  const sc = btn(ic('qr', 18), () => scanSheet(), 1);
-  sc.setAttribute('aria-label', 'Scan QR code');
-  return el('div', { style: 'display:flex;gap:8px;padding:0 18px 6px' }, i, btn('Add', go), sc);
+  const scan = btn(ic('qr', 18), () => scanSheet(), 1);
+  scan.setAttribute('aria-label', 'Scan QR code');
+  return el('div', { style: 'display:flex;gap:8px;padding:0 18px 6px' }, input, btn('Add', send), scan);
 };
 
+async function loadFriends() {
+  if (!sb || !activeUserId) return;
+  const [requestResult, friendshipResult] = await Promise.all([
+    sb.from('friend_requests').select('id,sender_id,recipient_id,status,created_at')
+      .or('sender_id.eq.' + activeUserId + ',recipient_id.eq.' + activeUserId),
+    sb.from('friendships').select('user_low,user_high')
+      .or('user_low.eq.' + activeUserId + ',user_high.eq.' + activeUserId)
+  ]);
+  if (requestResult.error) throw requestResult.error;
+  if (friendshipResult.error) throw friendshipResult.error;
+  const requests = requestResult.data || [];
+  const friendships = friendshipResult.data || [];
+  const ids = [...new Set([
+    ...requests.flatMap(x => [x.sender_id, x.recipient_id]),
+    ...friendships.flatMap(x => [x.user_low, x.user_high])
+  ].filter(id => id !== activeUserId))];
+  if (ids.length) {
+    const { data: people, error } = await sb.from('profiles')
+      .select('id,username,display_name,avatar_url,bio').in('id', ids);
+    if (error) throw error;
+    (people || []).forEach(p => {
+      U[p.id] = { n:p.display_name || p.username, username:p.username, user:p.username, img:p.avatar_url || '', bio:p.bio || '', on:cosmicOnlineIds.has(p.id) };
+    });
+  }
+  F = new Set(friendships.map(x => x.user_low === activeUserId ? x.user_high : x.user_low));
+  R = requests.filter(x => x.status === 'pending' && x.recipient_id === activeUserId).map(x => x.sender_id);
+  S = new Set(requests.filter(x => x.status === 'pending' && x.sender_id === activeUserId).map(x => x.recipient_id));
+  window.COSMIC_FRIEND_REQUESTS = requests.filter(x => x.status === 'pending' && x.recipient_id === activeUserId);
+  if (!$('#app').hidden) render();
+}
+
+async function respondFriendRequest(requestId, accept) {
+  if (!activeUserId) return toast('Please sign in again.');
+  try {
+    const { error } = await sb.rpc('respond_friend_request', {
+      p_request_id: requestId,
+      p_accept: !!accept
+    });
+    if (error) throw error;
+    await loadFriends();
+    haptic(accept ? 'success' : 'soft');
+    toast(accept ? 'Friend request accepted.' : 'Friend request declined.');
+  } catch (e) {
+    console.error('Friend request response failed:', e);
+    toast(e.message || 'Could not update friend request.');
+  }
+}
 function qrSheet() {
   let svg = '';
   try {
@@ -6240,6 +6327,18 @@ function setupCosmicPresence() {
     .on('broadcast', { event: 'chat-read' }, message => {
       const data = message.payload || {};
       if (data.conversation_id) refreshDeliveryReceipts(data.conversation_id);
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_requests', filter: 'recipient_id=eq.' + activeUserId }, async () => {
+      try { await loadFriends(); } catch (e) { console.warn('Incoming friend request sync failed:', e); }
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'friend_requests', filter: 'sender_id=eq.' + activeUserId }, async () => {
+      try { await loadFriends(); } catch (e) { console.warn('Outgoing friend request sync failed:', e); }
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships', filter: 'user_low=eq.' + activeUserId }, async () => {
+      try { await loadFriends(); } catch (e) { console.warn('Friend list sync failed:', e); }
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships', filter: 'user_high=eq.' + activeUserId }, async () => {
+      try { await loadFriends(); } catch (e) { console.warn('Friend list sync failed:', e); }
     })
     .subscribe(async status => {
       cosmicPresenceReady = status === 'SUBSCRIBED';
@@ -8044,7 +8143,7 @@ async function activateSession(session) {
     // A conversation-list failure must not undo a valid Supabase login.
     try {
       setupCosmicPresence();
-      await loadConversations();
+      await Promise.all([loadConversations(), loadFriends()]);
     } catch (e) {
       console.error('Chat data loading failed:', e);
       toast('You are signed in, but chats could not load: ' + (e.message || 'Please refresh.'));
