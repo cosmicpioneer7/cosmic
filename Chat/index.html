@@ -3369,153 +3369,6 @@ h2 {
 .don-copy.ok{background:var(--chip);color:var(--accent);transform:scale(1.08)}
 @media (prefers-reduced-motion:reduce){.don-frame i{animation:none}.don-pay,.don-copy{transition:none}}
 
-/* COSMIC CHAT — Communities panel system (clean rebuild) */
-#view > .comm-page{
-  display:flex;
-  flex-direction:column;
-  align-items:stretch;
-  gap:14px;
-  width:auto;
-  margin:8px 16px 28px;
-  padding:0;
-  box-sizing:border-box;
-}
-#view > .comm-page > *{
-  box-sizing:border-box;
-  width:100%;
-  min-width:0;
-  max-width:100%;
-  margin-left:0;
-  margin-right:0;
-}
-#view > .comm-page > h2{
-  margin:2px 0 0;
-  padding:0 2px;
-  font-size:20px;
-  line-height:1.3;
-}
-#view > .comm-page > .comm-hero{
-  display:flex;
-  align-items:center;
-  gap:14px;
-  min-height:112px;
-  padding:18px;
-  margin:0;
-  border:1px solid var(--line);
-  border-radius:20px;
-  background:linear-gradient(135deg,rgba(37,116,220,.18),rgba(35,54,88,.12));
-  box-shadow:0 8px 24px rgba(0,0,0,.12);
-  box-sizing:border-box;
-}
-#view > .comm-page > .comm-hero .comm-orb{
-  flex:0 0 52px;
-  width:52px;
-  height:52px;
-  border-radius:16px;
-}
-#view > .comm-page > .comm-hero > div:nth-child(2){flex:1 1 auto;min-width:0}
-#view > .comm-page > .comm-hero .pill{flex:0 0 auto}
-#view > .comm-page > .field{
-  display:block;
-  height:50px;
-  min-height:50px;
-  margin:0;
-  padding:0 16px;
-  border:1px solid var(--line);
-  border-radius:16px;
-  background:var(--field);
-  box-sizing:border-box;
-}
-#view > .comm-page > .comm-filter{
-  display:flex;
-  align-items:center;
-  gap:6px;
-  min-height:58px;
-  padding:7px;
-  margin:0;
-  border:1px solid var(--line);
-  border-radius:17px;
-  background:var(--surface,rgba(255,255,255,.035));
-  box-sizing:border-box;
-}
-#view > .comm-page > .comm-filter button{
-  flex:1 1 0;
-  min-width:0;
-  height:42px;
-  min-height:42px;
-  padding:0 8px;
-  border-radius:12px;
-  white-space:nowrap;
-}
-#view > .comm-page > .sec{
-  margin:3px 2px 0;
-  padding:0;
-  line-height:1.4;
-}
-#view > .comm-page > .comm-card{
-  display:block;
-  min-height:0;
-  margin:0;
-  padding:16px;
-  border:1px solid var(--line);
-  border-radius:20px;
-  background:var(--surface,rgba(255,255,255,.035));
-  box-shadow:0 6px 18px rgba(0,0,0,.08);
-  box-sizing:border-box;
-}
-#view > .comm-page > .comm-card .comm-card-top{
-  display:flex;
-  align-items:center;
-  gap:12px;
-  min-height:54px;
-}
-#view > .comm-page > .comm-card .comm-card-copy{flex:1 1 auto;min-width:0}
-#view > .comm-page > .comm-card .comm-card-foot{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:10px;
-  flex-wrap:wrap;
-}
-#view > .comm-page > .comm-empty{
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  min-height:220px;
-  margin:0;
-  padding:28px 18px;
-  border:1px dashed var(--line);
-  border-radius:20px;
-  text-align:center;
-  box-sizing:border-box;
-}
-#view > .comm-page > .comm-empty .comm-empty-icon{flex:0 0 auto}
-#view > .comm-page > .comm-hero,
-#view > .comm-page > .comm-filter,
-#view > .comm-page > .comm-card,
-#view > .comm-page > .comm-empty{
-  transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease;
-}
-#view > .comm-page > .comm-hero:active,
-#view > .comm-page > .comm-card:active,
-#view > .comm-page > .comm-filter:active{
-  border-color:rgba(83,166,250,.65);
-  box-shadow:0 0 0 2px rgba(83,166,250,.10),0 8px 22px rgba(0,0,0,.14);
-}
-@media(max-width:380px){
-  #view > .comm-page{margin-left:14px;margin-right:14px;gap:12px}
-  #view > .comm-page > .comm-hero{min-height:104px;padding:14px;gap:10px}
-  #view > .comm-page > .comm-card{padding:14px}
-  #view > .comm-page > .comm-filter{gap:4px;padding:6px}
-  #view > .comm-page > .comm-filter button{padding:0 5px;font-size:13px}
-}
-@media(prefers-reduced-motion:reduce){
-  #view > .comm-page > .comm-hero,
-  #view > .comm-page > .comm-filter,
-  #view > .comm-page > .comm-card,
-  #view > .comm-page > .comm-empty{transition:none}
-}
 </style>
 <script>
 try {
@@ -4208,10 +4061,10 @@ const rowChat = c => press(c, row(
   () => open(c.id)
 ));
 
-const rowComm = k => el('div',{class:'comm-card'},
-  el('div',{class:'comm-card-top',onclick:()=>communityInfo(k.id)},av(k.name,0,54,k.img),el('div',{class:'comm-card-copy'},el('b',{},k.name),el('small',{},fmtN(k.n)+' members'))),
+const rowComm = k => el('div',{class:'comm-card',style:'box-sizing:border-box;width:100%;min-width:0;margin:0;padding:16px;border:1px solid var(--line);border-radius:20px;background:var(--surface,rgba(255,255,255,.035));box-shadow:0 6px 18px rgba(0,0,0,.08);'},
+  el('div',{class:'comm-card-top',style:'display:flex;align-items:center;gap:12px;min-height:54px;min-width:0;',onclick:()=>communityInfo(k.id)},av(k.name,0,54,k.img),el('div',{class:'comm-card-copy',style:'display:flex;flex-direction:column;gap:3px;flex:1;min-width:0;'},el('b',{},k.name),el('small',{},fmtN(k.n)+' members'))),
   el('p',{},k.desc||'A place to connect and share.'),
-  el('div',{class:'comm-card-foot'},el('span',{},k.approve?'Admin approval required':'Public community'),
+  el('div',{class:'comm-card-foot',style:'display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;'},el('span',{},k.approve?'Admin approval required':'Public community'),
     k.joined?btn('Open community',()=>open(k.id)):btn(k.pend?'Requested':'Join community',async()=>{
       if(k.pend)return;
       try{const{data,error}=await sb.rpc('join_community',{p_conversation_id:k.id});if(error)throw error;await loadConversations();await loadCommunities();toast(data==='requested'?'Join request sent to admins.':'Joined '+k.name);}
@@ -4765,22 +4618,21 @@ function vFriends(v) {
 }
 
 function vComm(v) {
-  const hero = el('div', { class: 'comm-hero' }, el('div', { class: 'comm-orb' }, ic('globe',30)),
-    el('div', {}, el('b', {}, 'Find your universe'), el('p', {}, 'Join communities around the things you love, or create a space of your own.')),
+  const page = el('div',{class:'comm-page',style:'box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:14px;width:auto;margin:8px 16px 28px;padding:0;'});
+  const hero = el('div', { class: 'comm-hero', style:'box-sizing:border-box;display:flex;align-items:center;gap:14px;width:100%;min-height:112px;margin:0;padding:18px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(135deg,rgba(37,116,220,.18),rgba(35,54,88,.12));' }, el('div', { class: 'comm-orb',style:'flex:0 0 52px;width:52px;height:52px;border-radius:16px;' }, ic('globe',30)),
+    el('div', {style:'flex:1 1 auto;min-width:0;'}, el('b', {}, 'Find your universe'), el('p', {}, 'Join communities around the things you love, or create a space of your own.')),
     btn('Create', () => create()));
-  const search = el('input', { class:'field', placeholder:'Search communities…', value:COMMUNITY_QUERY || '' });
+  const search = el('input', { class:'field', style:'box-sizing:border-box;display:block;width:100%;height:50px;min-height:50px;margin:0;padding:0 16px;border:1px solid var(--line);border-radius:16px;', placeholder:'Search communities…', value:COMMUNITY_QUERY || '' });
   search.oninput = () => { COMMUNITY_QUERY=search.value; clearTimeout(COMMUNITY_TIMER); COMMUNITY_TIMER=setTimeout(loadCommunities,300); };
-  const tabs = el('div',{class:'seg comm-filter'},...[['all','All'],['joined','Joined'],['discover','Discover']].map(([key,label])=>el('button',{class:COMMUNITY_VIEW===key?'on':'',onclick:()=>{COMMUNITY_VIEW=key;render();}},label)));
+  const tabs = el('div',{class:'seg comm-filter',style:'box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;min-height:58px;margin:0;padding:7px;border:1px solid var(--line);border-radius:17px;'},...[['all','All'],['joined','Joined'],['discover','Discover']].map(([key,label])=>el('button',{class:COMMUNITY_VIEW===key?'on':'',style:'box-sizing:border-box;flex:1 1 0;min-width:0;height:42px;min-height:42px;padding:0 8px;border-radius:12px;white-space:nowrap;',onclick:()=>{COMMUNITY_VIEW=key;render();}},label)));
   const filtered=K.filter(c=>COMMUNITY_VIEW==='all'||(COMMUNITY_VIEW==='joined'?c.joined:!c.joined));
   const mine=filtered.filter(c=>c.joined), discover=filtered.filter(c=>!c.joined);
-  const empty=el('div',{class:'comm-empty'},el('div',{class:'comm-empty-icon'},ic('globe',26)),el('b',{},COMMUNITY_VIEW==='joined'?'No joined communities yet':'No communities found'),
+  const empty=el('div',{class:'comm-empty',style:'box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:220px;margin:0;padding:28px 18px;border:1px dashed var(--line);border-radius:20px;text-align:center;'},el('div',{class:'comm-empty-icon'},ic('globe',26)),el('b',{},COMMUNITY_VIEW==='joined'?'No joined communities yet':'No communities found'),
     el('p',{},COMMUNITY_VIEW==='joined'?'Join a community from Discover and it will appear here.':'Try another search, or create the first community.'),btn('Create a community',()=>create()));
-  const page = el('div',{class:'comm-page'},
-    hero,el('h2',{},'Communities'),search,tabs,
-    ...(mine.length?[el('div',{class:'sec'},'Your communities'),...mine.map(rowComm)]:[]),
-    ...(discover.length?[el('div',{class:'sec'},'Discover communities'),...discover.map(rowComm)]:[]),
-    !filtered.length?empty:null
-  );
+  page.append(hero,el('h2',{style:'margin:2px 0 0;padding:0 2px;font-size:20px;line-height:1.3;'},'Communities'),search,tabs);
+  if(mine.length) page.append(el('div',{class:'sec',style:'margin:3px 2px 0;'},'Your communities'),...mine.map(rowComm));
+  if(discover.length) page.append(el('div',{class:'sec',style:'margin:3px 2px 0;'},'Discover communities'),...discover.map(rowComm));
+  if(!filtered.length) page.append(empty);
   v.replaceChildren(page);
 }
 
