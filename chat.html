@@ -4369,8 +4369,9 @@ function go(k, dir = '', silent = false) {
   }
   if (!silent) haptic('tab');
   TAB_DIR = dir;
-  if (hh === 'chats') return history.back();
-  cu === 'chats' ? location.hash = hh : location.replace('#' + hh);
+  // Navigate directly to the requested section. Do not rely on browser history
+  // when returning to Chats: history.back() can leave the app or restore a stale tab.
+  location.replace('#' + hh);
 }
 
 (() => {
