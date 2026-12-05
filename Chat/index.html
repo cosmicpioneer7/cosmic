@@ -3422,38 +3422,62 @@ h2 {
 
 
 
-/* Community page layout: align every panel to the global search-bar edges */
-.comm-page{
-  box-sizing:border-box;
-  width:100%;
-  padding:8px 0 24px;
+/* Communities layout: use the same 16px viewport gutters as the global search bar */
+#view > .comm-page{
   display:flex;
   flex-direction:column;
+  align-items:stretch;
   gap:12px;
-}
-.comm-page>*{
   box-sizing:border-box;
+  width:auto;
   min-width:0;
-  width:calc(100% - 32px)!important;
-  margin-left:auto!important;
-  margin-right:auto!important;
+  max-width:none;
+  margin:8px 16px 24px;
+  padding:0;
+  overflow:visible;
 }
-.comm-page .comm-hero{margin-top:0!important;margin-bottom:4px!important}
-.comm-page h2{width:calc(100% - 32px)!important;margin-top:2px!important;margin-bottom:0!important}
-.comm-page>.field{min-height:54px}
-.comm-page .comm-filter{display:flex;flex-wrap:wrap;gap:6px;padding:6px}
-.comm-page .comm-filter button{flex:1 1 calc(50% - 6px);min-width:0;border-radius:14px}
-.comm-page .comm-card{margin-top:0!important;margin-bottom:0!important}
-.comm-page .sec{margin-top:4px!important;margin-bottom:0!important}
-.comm-page .comm-empty{padding:34px 18px}
+#view > .comm-page > *{
+  display:block;
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  margin-left:0;
+  margin-right:0;
+}
+#view > .comm-page > h2{
+  width:100%;
+  margin-top:2px;
+  margin-bottom:0;
+}
+#view > .comm-page > .comm-hero{
+  display:flex;
+  margin-top:0;
+  margin-bottom:4px;
+}
+#view > .comm-page > .comm-filter{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  padding:6px;
+}
+#view > .comm-page > .comm-filter button{
+  flex:1 1 calc(50% - 6px);
+  min-width:0;
+  border-radius:14px;
+}
+#view > .comm-page > .comm-empty{
+  padding:34px 18px;
+}
+#view > .comm-page > .sec{
+  margin-top:4px;
+  margin-bottom:0;
+}
 @media(max-width:380px){
-  .comm-page{gap:10px}
-  .comm-page>*{width:calc(100% - 28px)!important}
-  .comm-page h2{width:calc(100% - 28px)!important}
-  .comm-page .comm-hero{padding:14px;gap:10px}
-  .comm-page .comm-hero .pill{padding-inline:14px}
+  #view > .comm-page{margin-left:14px;margin-right:14px;gap:10px}
+  #view > .comm-page > .comm-hero{padding:14px;gap:10px}
+  #view > .comm-page > .comm-hero .pill{padding-inline:14px}
 }
-
 </style>
 <script>
 try {
