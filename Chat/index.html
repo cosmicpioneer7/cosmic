@@ -3412,6 +3412,14 @@ h2 {
 @media (prefers-reduced-motion:reduce){
   .comm-hero,.comm-card,.comm-empty,.comm-filter,.comm-card-top,.comm-filter button{transition:none}
 }
+.comm-hero.is-touching,.comm-card.is-touching,.comm-empty.is-touching,.comm-filter.is-touching{
+  border-color:rgba(83,166,250,.78)!important;
+  box-shadow:0 0 0 2px rgba(83,166,250,.16),0 0 22px rgba(83,166,250,.2),0 10px 28px rgba(0,0,0,.18)!important;
+  transform:scale(.992);
+}
+.comm-hero.is-touching::after,.comm-card.is-touching::after,
+.comm-empty.is-touching::after,.comm-filter.is-touching::after{opacity:1;filter:drop-shadow(0 0 3px rgba(83,166,250,.65))}
+
 
 </style>
 <script>
@@ -3785,7 +3793,30 @@ function applyRuntimeSettings() {
   applyLanguage();
 }
 try {
-  matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (ST.themeMode === 'system') applyRuntimeSettings(); });
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (ST.themeMode === 'system') // Reliable touch feedback for Communities panels on mobile browsers.
+(() => {
+  const view = document.getElementById('view');
+  if (!view || view.dataset.commTouchReady) return;
+  view.dataset.commTouchReady = '1';
+  const panelSelector = '.comm-hero,.comm-card,.comm-empty,.comm-filter';
+  let activePanel = null;
+  const clear = () => {
+    if (activePanel) activePanel.classList.remove('is-touching');
+    activePanel = null;
+  };
+  view.addEventListener('pointerdown', e => {
+    const panel = e.target.closest(panelSelector);
+    if (!panel) return;
+    clear();
+    activePanel = panel;
+    panel.classList.add('is-touching');
+  }, { passive: true });
+  window.addEventListener('pointerup', clear, { passive: true });
+  window.addEventListener('pointercancel', clear, { passive: true });
+  view.addEventListener('pointerleave', clear, { passive: true });
+})();
+
+applyRuntimeSettings(); });
 } catch (e) {}
 
 const LOCALES = { 'English (US)': 'en-US', 'English (UK)': 'en-GB', 'हिन्दी (Hindi)': 'hi-IN', 'Español': 'es', 'Français': 'fr', '日本語': 'ja' };
