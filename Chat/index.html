@@ -3478,6 +3478,77 @@ h2 {
   #view > .comm-page > .comm-hero{padding:14px;gap:10px}
   #view > .comm-page > .comm-hero .pill{padding-inline:14px}
 }
+
+/* Fixed, consistent geometry for every Communities panel */
+#view > .comm-page{
+  width:auto!important;
+  margin:8px 16px 24px!important;
+  padding:0!important;
+  gap:14px!important;
+  align-items:stretch!important;
+}
+#view > .comm-page > *{
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  box-sizing:border-box!important;
+  margin-left:0!important;
+  margin-right:0!important;
+}
+#view > .comm-page > .comm-hero{
+  min-height:104px!important;
+  padding:16px!important;
+  border:1px solid var(--line)!important;
+  border-radius:20px!important;
+  display:flex!important;
+  align-items:center!important;
+}
+#view > .comm-page > .field{
+  height:50px!important;
+  min-height:50px!important;
+  padding:0 16px!important;
+  border:1px solid var(--line)!important;
+  border-radius:16px!important;
+}
+#view > .comm-page > .comm-filter{
+  min-height:56px!important;
+  padding:6px!important;
+  border:1px solid var(--line)!important;
+  border-radius:16px!important;
+  display:flex!important;
+  align-items:center!important;
+  gap:6px!important;
+}
+#view > .comm-page > .comm-filter button{
+  height:42px!important;
+  min-height:42px!important;
+  flex:1 1 0!important;
+  border-radius:12px!important;
+}
+#view > .comm-page > .comm-card{
+  min-height:142px!important;
+  padding:16px!important;
+  border:1px solid var(--line)!important;
+  border-radius:20px!important;
+  margin:0!important;
+}
+#view > .comm-page > .comm-card .comm-card-top{min-height:54px}
+#view > .comm-page > .comm-empty{
+  min-height:220px!important;
+  padding:28px 18px!important;
+  border:1px dashed var(--line)!important;
+  border-radius:20px!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+}
+#view > .comm-page > .sec{min-height:22px;margin:2px 0 0!important}
+@media(max-width:380px){
+  #view > .comm-page{margin-left:14px!important;margin-right:14px!important;gap:12px!important}
+  #view > .comm-page > .comm-hero{min-height:100px!important;padding:14px!important}
+  #view > .comm-page > .comm-card{min-height:138px!important;padding:14px!important}
+}
 </style>
 <script>
 try {
