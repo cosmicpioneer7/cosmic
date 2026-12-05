@@ -3948,7 +3948,7 @@ let COMMUNITY_VIEW = 'all';
 
 const find = id => C.find(c => c.id === id) || K.find(c => c.id === id);
 const title = c => c.g ? c.name : c.self ? (P.name || 'Cosmicpioneer') + ' (You)' : (U[c.m[0]]?.n || 'Deleted User');
-const chatImg = c => c.self ? P.img : c.img;
+const chatImg = c => c.self ? P.img : (!c.g && c.m && c.m[0] ? (U[c.m[0]]?.img || c.img || '') : c.img);
 const last = c => c.msgs[c.msgs.length - 1];
 const tm = t => new Date(t).toLocaleTimeString(loc(), { hour: ST.time24 ? '2-digit' : 'numeric', minute: '2-digit', hour12: !ST.time24 }).toLowerCase();
 const fmtN = n => n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'k' : n;
@@ -4086,7 +4086,7 @@ function userProfileSheet(k, backFn) {
   const sharedGroups = [...C, ...K].filter(g => g.g && (!g.k || g.joined) && g.m && g.m.includes(k));
   const hasStory = live(k).length > 0;
 
-  const bigAv = avTap(av(u.n, u.on, 88), () => viewProfilePhoto(u.n, null, () => userProfileSheet(k, backFn)), 'View ' + u.n + ' profile photo');
+  const bigAv = avTap(av(u.n, u.on, 88, u.img), () => viewProfilePhoto(u.n, u.img || null, () => userProfileSheet(k, backFn)), 'View ' + u.n + ' profile photo');
   const top = el('div', { class: 'ginfo' },
     hasStory ? el('div', { class: 'ring' }, bigAv) : bigAv,
     el('b', { class: 'gname' }, u.n),
@@ -4678,7 +4678,7 @@ function groupInfo(id) {
   const top = el('div', { class: 'ginfo' }, adm ? el('button', { class: 'avbtn', 'aria-label': 'Change photo', onclick: () => { haptic('tap'); pf.click(); } }, pic, el('span', { class: 'cam' }, ic('plus', 16))) : pic, pf, el('b', { class: 'gname' }, title(c)), el('small', {}, (c.k ? c.desc + ' · ' + fmtN(c.n) : ids.length) + ' members'));
   const mem = ids.map(k => {
     const isA = c.adm.includes(k), isM = (c.mod || []).includes(k), nm = k === 'me' ? 'You' : U[k].n;
-    const r = row(av(nm, k !== 'me' && U[k].on, 0, k === 'me' ? P.img : null), nm, isA ? 'Admin' : isM ? 'Moderator' : 'Member', null, () => k === 'me' ? closeSheet(() => go('profile')) : userProfileSheet(k, () => groupInfo(id)));
+    const r = row(av(nm, k !== 'me' && U[k]?.on, 0, k === 'me' ? P.img : U[k]?.img), nm, isA ? 'Admin' : isM ? 'Moderator' : 'Member', null, () => k === 'me' ? closeSheet(() => go('profile')) : userProfileSheet(k, () => groupInfo(id)));
     if (k !== 'me') hold(r, () => memberSheet(c, k));
     return r;
   });
@@ -4740,7 +4740,7 @@ function memberSheet(c, k) {
   });
   rm.classList.add('danger');
   sheet(
-    el('div', { class: 'ginfo' }, av(nm, U[k].on, 88), el('b', { class: 'gname' }, nm), el('small', {}, '@' + nm.toLowerCase()), el('small', {}, (U[k].on ? 'Online' : 'Offline') + ' \u00b7 ' + (isA ? 'Admin' : isM ? 'Moderator' : 'Member'))),
+    el('div', { class: 'ginfo' }, av(nm, U[k].on, 88, U[k].img), el('b', { class: 'gname' }, nm), el('small', {}, '@' + nm.toLowerCase()), el('small', {}, (U[k].on ? 'Online' : 'Offline') + ' \u00b7 ' + (isA ? 'Admin' : isM ? 'Moderator' : 'Member'))),
     act('chat', 'Send message', () => closeSheet(() => dm(k))),
     ...(adm ? [
       isA ? act('set', 'Remove as admin', () => { c.adm = c.adm.filter(x => x !== k); haptic('success'); sysMsg(c, nm + ' is no longer an admin'); groupInfo(id); }) : act('friends', 'Make admin', () => { c.adm.push(k); c.mod = (c.mod || []).filter(x => x !== k); haptic('success'); sysMsg(c, nm + ' is now an admin'); groupInfo(id); }),
@@ -4759,7 +4759,7 @@ function inviteSheet(c) {
     el('b', {}, 'Invite friends to ' + title(c)),
     ...(cand.length ? cand.map(k => {
       const done = c.inv.includes(k);
-      return row(av(U[k].n, U[k].on), U[k].n, done ? 'Invite sent' : U[k].on ? 'Online' : 'Offline', btn(done ? 'Invited' : 'Invite', () => {
+      return row(av(U[k].n, U[k].on, 0, U[k].img), U[k].n, done ? 'Invite sent' : U[k].on ? 'Online' : 'Offline', btn(done ? 'Invited' : 'Invite', () => {
         if (done) return;
         c.inv.push(k);
         haptic('warn');
@@ -5192,7 +5192,7 @@ function viewStory(w0) {
         pause();
         box.append(el('div', { class: 'seenlist', onclick: x => x.stopPropagation() },
           el('div', { class: 't' }, el('b', {}, 'Seen by ' + v.length), el('button', { class: 'ib', 'aria-label': 'Close', onclick: x => { haptic('soft'); x.currentTarget.closest('.seenlist').remove(); resume(); } }, '\u00d7')),
-          ...(v.length ? v.map(k => row(av(U[k].n, 0, 40), U[k].n, 'Viewed ' + ago(s.t), s.lk && s.lk[k] ? el('span', { style: 'font-size:24px' }, s.lk[k]) : null)) : [el('p', { class: 'empty' }, 'No views yet')])
+          ...(v.length ? v.map(k => row(av(U[k].n, 0, 40, U[k].img), U[k].n, 'Viewed ' + ago(s.t), s.lk && s.lk[k] ? el('span', { style: 'font-size:24px' }, s.lk[k]) : null)) : [el('p', { class: 'empty' }, 'No views yet')])
         ));
       } }, '\u{1F441}  Seen by ' + v.length));
     }
@@ -5973,7 +5973,7 @@ function chatSearch() {
 const mpop = el('div', { class: 'mpop', id: 'mpop', hidden: true });
 $('.comp').before(mpop);
 
-const reqBox = (c, id) => el('div', { class: 'wp' }, el('small', {}, 'Join requests \u00b7 ' + c.reqs.length), ...c.reqs.map(k => row(av(U[k].n, 0, 40), U[k].n, 'Wants to join', el('div', { class: 'ac' }, btn('Approve', () => { c.reqs = c.reqs.filter(x => x !== k); c.m.push(k); c.n++; haptic('success'); sysMsg(c, U[k].n + ' joined'); groupInfo(id); }), btn('Decline', () => { c.reqs = c.reqs.filter(x => x !== k); haptic('soft'); groupInfo(id); }, 1)))));
+const reqBox = (c, id) => el('div', { class: 'wp' }, el('small', {}, 'Join requests \u00b7 ' + c.reqs.length), ...c.reqs.map(k => row(av(U[k].n, 0, 40, U[k].img), U[k].n, 'Wants to join', el('div', { class: 'ac' }, btn('Approve', () => { c.reqs = c.reqs.filter(x => x !== k); c.m.push(k); c.n++; haptic('success'); sysMsg(c, U[k].n + ' joined'); groupInfo(id); }), btn('Decline', () => { c.reqs = c.reqs.filter(x => x !== k); haptic('soft'); groupInfo(id); }, 1)))));
 
 function framer(file, done) {
   const url = URL.createObjectURL(file), im = new Image();
@@ -6740,7 +6740,7 @@ $('#txt').oninput = e => {
   }
   const q = m[2].toLowerCase(), ls = c.m.filter(k => U[k].n.toLowerCase().startsWith(q));
   mpop.hidden = !ls.length;
-  mpop.replaceChildren(...ls.map(k => row(av(U[k].n, 0, 32), U[k].n, '', null, () => {
+  mpop.replaceChildren(...ls.map(k => row(av(U[k].n, 0, 32, U[k].img), U[k].n, '', null, () => {
     elTxt.value = v.replace(/@(\w*)$/, '@' + U[k].n + ' ');
     mpop.hidden = true;
     syncAct();
