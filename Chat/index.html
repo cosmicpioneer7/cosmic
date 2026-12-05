@@ -4362,6 +4362,7 @@ let TAB_DIR = '';
 const HS = { chats: 'chats', friends: 'friends', comm: 'communities', profile: 'profile' };
 function go(k, dir = '', silent = false) {
   const hh = HS[k], cu = location.hash.slice(1) || 'chats';
+  if (!hh) return;
   $('#q').value = '';
   $('#qclr').hidden = true;
   if (hh === cu) {
@@ -4370,8 +4371,10 @@ function go(k, dir = '', silent = false) {
   }
   if (!silent) haptic('tab');
   TAB_DIR = dir;
-  if (hh === 'chats') return history.back();
-  cu === 'chats' ? location.hash = hh : location.replace('#' + hh);
+  // Keep every tab in the same hash-based route system. Using history.back()
+  // for Chats can leave the selected tab and rendered view out of sync when
+  // the browser history contains pages outside the app.
+  location.hash = hh;
 }
 
 (() => {
@@ -4529,7 +4532,7 @@ function route() {
 function route0(fromSheet = false) {
   document.querySelectorAll('.modal').forEach(m => m.remove());
   if ($('#app').hidden) return;
-  const h = location.hash.slice(1), T = { friends: 'friends', communities: 'comm', profile: 'profile' };
+  const h = location.hash.slice(1), T = { chats: 'chats', friends: 'friends', communities: 'comm', profile: 'profile' };
   if (h === 'chat') {
     if (cur === null) location.replace('#');
     return;
