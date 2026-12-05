@@ -4266,7 +4266,9 @@ async function loadConversations() {
     return {
       id: row.id, g: isGroup ? 1 : 0, k: row.kind === 'community' ? 1 : 0,
       name: row.title || (isGroup ? 'Group chat' : (U[others[0]]?.n || 'Private chat')),
-      m: others, adm: members.filter(m => ['owner','admin','moderator'].includes(m.role)).map(m => m.user_id === activeUserId ? 'me' : m.user_id),
+      m: others, adm: members.filter(m => ['owner','admin'].includes(m.role)).map(m => m.user_id === activeUserId ? 'me' : m.user_id),
+      mod: members.filter(m => m.role === 'moderator').map(m => m.user_id === activeUserId ? 'me' : m.user_id),
+      owner: members.some(m => m.user_id === activeUserId && m.role === 'owner'),
       msgs: msgsForChat,
       unread: msgsForChat.filter(message => message.f !== 'me' && message.t > (members.find(m => m.user_id === activeUserId)?.last_read_at ? new Date(members.find(m => m.user_id === activeUserId).last_read_at).getTime() : 0)).length,
       n: members.length, dis: 0, createdAt: row.created_at
@@ -4302,17 +4304,67 @@ async function loadCommunities() {
     messageRows.forEach(row => { if(!byMessages.has(row.conversation_id)) byMessages.set(row.conversation_id,[]); byMessages.get(row.conversation_id).push(mapDbMessage(row)); });
     K = rows.map(x => {
       const members = byMembers.get(x.id) || [], msgsFor = byMessages.get(x.id) || [];
-      return { id:x.id,g:1,k:1,name:x.title || 'Community',desc:x.description || '',n:Number(x.member_count || 0),approve:!!x.requires_approval,joined:!!x.joined,pend:false,msgs:msgsFor,m:members.filter(m=>m.user_id!==activeUserId).map(m=>m.user_id),adm:members.filter(m=>['owner','admin','moderator'].includes(m.role)).map(m=>m.user_id===activeUserId?'me':m.user_id),unread:0,createdAt:Date.now() };
+      return { id:x.id,g:1,k:1,name:x.title || 'Community',desc:x.description || '',n:Number(x.member_count || 0),approve:!!x.requires_approval,joined:!!x.joined,pend:false,msgs:msgsFor,m:members.filter(m=>m.user_id!==activeUserId).map(m=>m.user_id),adm:members.filter(m=>['owner','admin'].includes(m.role)).map(m=>m.user_id===activeUserId?'me':m.user_id),mod:members.filter(m=>m.role==='moderator').map(m=>m.user_id===activeUserId?'me':m.user_id),owner:members.some(m=>m.user_id===activeUserId&&m.role==='owner'),unread:0,createdAt:Date.now() };
     });
     if (tab === 'comm') render();
   } catch (e) { console.error('Community discovery failed:', e); toast('Could not load communities: ' + (e.message || 'Please try again.')); }
 }
+async function editChatSpace(space) {
+  if (!space || !isAdmin(space)) return toast('Only the owner or an admin can edit this space.');
+  const name = el('input', { class: 'field', value: space.name || '', placeholder: 'Name (2–60 characters)', maxlength: 60 });
+  const description = el('textarea', { class: 'field', placeholder: 'Description (up to 300 characters)', maxlength: 300, rows: 3 });
+  description.value = space.desc || '';
+  sheet(el('b', {}, 'Edit ' + (space.k ? 'community' : 'group')), el('small', {}, 'Changes are saved for everyone in this space.'), name,
+    space.k ? description : null,
+    btn('Save changes', async () => {
+      const nextName = name.value.trim(), nextDesc = description.value.trim();
+      if (nextName.length < 2 || nextName.length > 60) return toast('Name must be 2–60 characters.');
+      if (nextDesc.length > 300) return toast('Description must be 300 characters or less.');
+      try {
+        const { error } = await sb.rpc('update_chat_space', { p_conversation_id: space.id, p_title: nextName, p_description: space.k ? nextDesc : null });
+        if (error) throw error;
+        space.name = nextName; space.desc = space.k ? nextDesc : space.desc;
+        closeSheet();
+        await loadConversations();
+        await loadCommunities();
+        if (cur === space.id) head();
+        toast((space.k ? 'Community' : 'Group') + ' updated successfully.');
+        if (space.k) communityInfo(space.id); else groupInfo(space.id);
+      } catch (e) { console.error('Space update failed:', e); toast(e.message || 'Could not update this space.'); }
+    })
+  );
+}
+
+async function deleteChatSpace(space) {
+  if (!space || !isSpaceOwner(space)) return toast('Only the owner can permanently delete this space.');
+  const kind = space.k ? 'community' : 'group';
+  const confirmed = window.confirm('Permanently delete "' + space.name + '"? This removes the ' + kind + ', its members, and all messages for everyone. This cannot be undone.');
+  if (!confirmed) return;
+  try {
+    const { error } = await sb.rpc('delete_chat_space', { p_conversation_id: space.id });
+    if (error) throw error;
+    if (cur === space.id) closeConv();
+    C = C.filter(x => x.id !== space.id);
+    K = K.filter(x => x.id !== space.id);
+    closeSheet();
+    await loadConversations();
+    await loadCommunities();
+    if (tab === 'comm') render();
+    toast((kind[0].toUpperCase() + kind.slice(1)) + ' permanently deleted.');
+  } catch (e) { console.error('Space deletion failed:', e); toast(e.message || 'Could not delete this space.'); }
+}
+
 function communityInfo(id) {
   const k = K.find(x => x.id === id); if (!k) return;
-  sheet(el('div', { class: 'ginfo' }, av(k.name, 0, 72, k.img), el('b', { class: 'gname' }, k.name), el('small', {}, fmtN(k.n) + ' members'), el('small', {}, k.desc || 'A Cosmic Chat community')),
+  const admin = isAdmin(k), owner = isSpaceOwner(k);
+  sheet(
+    el('div', { class: 'ginfo' }, av(k.name, 0, 72, k.img), el('b', { class: 'gname' }, k.name), el('small', {}, fmtN(k.n) + ' members'), el('small', {}, k.desc || 'A Cosmic Chat community')),
+    admin ? row(ic('edit'), 'Edit community', 'Change community name and description', null, () => editChatSpace(k)) : null,
+    owner ? row(ic('trash'), 'Delete community', 'Permanently delete this community and its messages', null, () => deleteChatSpace(k)) : null,
     k.joined ? btn('Open community', () => closeSheet(() => open(k.id))) : btn(k.pend ? 'Request pending' : 'Join community', async () => {
       try { const { data, error } = await sb.rpc('join_community', { p_conversation_id: k.id }); if (error) throw error; await loadConversations(); await loadCommunities(); closeSheet(); toast(data === 'requested' ? 'Request sent.' : 'You joined ' + k.name); } catch (e) { toast(e.message || 'Could not join.'); }
-    }));
+    })
+  );
 }
 
 async function dm(k) {
@@ -4656,6 +4708,7 @@ function vComm(v) {
 }
 
 const isAdmin = c => !!(c && c.adm && c.adm.includes('me'));
+const isSpaceOwner = c => !!(c && c.owner);
 const sysMsg = (c, t) => {
   c.msgs.push(mk('sys', t, 0));
   if (cur === c.id) msgs(true);
@@ -4665,7 +4718,7 @@ function groupInfo(id) {
   document.querySelectorAll('.modal').forEach(m => m.remove());
   const c = find(id);
   if (!c || !c.g) return;
-  const adm = isAdmin(c), ids = [...(c.k && !c.joined ? [] : ['me']), ...c.m];
+  const adm = isAdmin(c), owner = isSpaceOwner(c), ids = [...(c.k && !c.joined ? [] : ['me']), ...c.m];
   const pf = el('input', { type: 'file', accept: 'image/*', hidden: true });
   pf.onchange = () => {
     const f = pf.files[0];
@@ -4684,6 +4737,8 @@ function groupInfo(id) {
   });
   sheet(
     top,
+    adm ? row(ic('edit'), 'Edit ' + (c.k ? 'community' : 'group'), 'Change its name and description', null, () => editChatSpace(c)) : null,
+    owner ? row(ic('trash'), 'Delete ' + (c.k ? 'community' : 'group'), 'Permanently delete this space and its messages', null, () => deleteChatSpace(c)) : null,
     adm ? el('div', { class: 'opt' }, 'Only admins can send messages', sw(c.ann, v => { c.ann = v; sysMsg(c, v ? 'Only admins can send messages now' : 'Everyone can send messages'); head(); })) : null,
     adm && c.reqs && c.reqs.length ? reqBox(c, id) : null,
     !(c.k && !c.joined) ? row(ic('plus'), 'Invite friends', 'Add friends to this ' + (c.k ? 'community' : 'group'), null, () => inviteSheet(c)) : null,
