@@ -4360,18 +4360,18 @@ function syncProfileTab() {
 let TAB_DIR = '';
 const HS = { chats: 'chats', friends: 'friends', comm: 'communities', profile: 'profile' };
 function go(k, dir = '', silent = false) {
-  const hh = HS[k], cu = location.hash.slice(1) || 'chats';
+  const hh = HS[k];
+  if (!hh) return;
   $('#q').value = '';
   $('#qclr').hidden = true;
-  if (hh === cu) {
-    if (!silent) haptic('soft');
-    return render();
-  }
-  if (!silent) haptic('tab');
+  if (!silent) haptic(tab === k ? 'soft' : 'tab');
   TAB_DIR = dir;
-  // Navigate directly to the requested section. Do not rely on browser history
-  // when returning to Chats: history.back() can leave the app or restore a stale tab.
-  location.replace('#' + hh);
+  // The visible page and selected tab are updated synchronously. The URL hash is
+  // only a deep-link/history mirror; rendering never depends on hashchange firing.
+  if (cur !== null) closeConv();
+  tab = k;
+  if (location.hash !== '#' + hh) location.replace('#' + hh);
+  render();
 }
 
 (() => {
@@ -4535,9 +4535,8 @@ function route0(fromSheet = false) {
     return;
   }
   const nextTab = T[h] || 'chats';
-  if (fromSheet && cur === null && nextTab === tab) {
-    return;
-  }
+  // Always reconcile the rendered section with the URL, including when
+  // returning from a modal. A stale tab variable must never preserve old content.
   if (cur !== null) closeConv();
   tab = nextTab;
   $('#q').value = '';
