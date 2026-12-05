@@ -3421,6 +3421,31 @@ h2 {
 .comm-empty.is-touching::after,.comm-filter.is-touching::after{opacity:1;filter:drop-shadow(0 0 3px rgba(83,166,250,.65))}
 
 
+
+/* Community page layout: consistent side gutters and vertical rhythm */
+.comm-page{
+  box-sizing:border-box;
+  width:100%;
+  padding:8px 14px 24px;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.comm-page>*{box-sizing:border-box;min-width:0;width:100%}
+.comm-page .comm-hero{margin:0 0 4px}
+.comm-page h2{margin:2px 4px 0;width:auto}
+.comm-page>.field{margin:0;width:100%;min-height:54px}
+.comm-page .comm-filter{margin:0;width:100%;display:flex;flex-wrap:wrap;gap:6px;padding:6px}
+.comm-page .comm-filter button{flex:1 1 calc(50% - 6px);min-width:0;border-radius:14px}
+.comm-page .comm-card{margin:0;width:100%}
+.comm-page .sec{margin:4px 4px 0;width:auto}
+.comm-page .comm-empty{margin:0;width:100%;padding:34px 18px}
+@media(max-width:380px){
+  .comm-page{padding-inline:12px;gap:10px}
+  .comm-page .comm-hero{padding:14px;gap:10px}
+  .comm-page .comm-hero .pill{padding-inline:14px}
+}
+
 </style>
 <script>
 try {
@@ -4701,9 +4726,13 @@ function vComm(v) {
   const mine=filtered.filter(c=>c.joined), discover=filtered.filter(c=>!c.joined);
   const empty=el('div',{class:'comm-empty'},el('div',{class:'comm-empty-icon'},ic('globe',26)),el('b',{},COMMUNITY_VIEW==='joined'?'No joined communities yet':'No communities found'),
     el('p',{},COMMUNITY_VIEW==='joined'?'Join a community from Discover and it will appear here.':'Try another search, or create the first community.'),btn('Create a community',()=>create()));
-  v.replaceChildren(hero,el('h2',{},'Communities'),search,tabs,
+  const page = el('div',{class:'comm-page'},
+    hero,el('h2',{},'Communities'),search,tabs,
     ...(mine.length?[el('div',{class:'sec'},'Your communities'),...mine.map(rowComm)]:[]),
-    ...(discover.length?[el('div',{class:'sec'},'Discover communities'),...discover.map(rowComm)]:[]),!filtered.length?empty:null);
+    ...(discover.length?[el('div',{class:'sec'},'Discover communities'),...discover.map(rowComm)]:[]),
+    !filtered.length?empty:null
+  );
+  v.replaceChildren(page);
 }
 
 const isAdmin = c => !!(c && c.adm && c.adm.includes('me'));
