@@ -4597,7 +4597,15 @@ function vChats(v) {
     );
     return;
   }
-  const cs = C.filter(c => !c.arch).sort((a, b) => (b.pin | 0) - (a.pin | 0) || last(b).t - last(a).t);
+  const chatActivityTime = c => {
+    const message = last(c);
+    const messageTime = message && Number.isFinite(message.t) ? message.t : 0;
+    const createdTime = c.createdAt ? new Date(c.createdAt).getTime() : 0;
+    return messageTime || (Number.isFinite(createdTime) ? createdTime : 0);
+  };
+  const cs = C.filter(c => !c.arch).sort((a, b) =>
+    (b.pin | 0) - (a.pin | 0) || chatActivityTime(b) - chatActivityTime(a)
+  );
   v.replaceChildren(
     ...(arch.length ? [row(ic('archive'), 'Archived', String(arch.length), null, () => { SA = true; render(); })] : []),
     ...cs.map(rowChat),
