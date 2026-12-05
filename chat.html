@@ -4366,11 +4366,14 @@ function go(k, dir = '', silent = false) {
   $('#qclr').hidden = true;
   if (!silent) haptic(tab === k ? 'soft' : 'tab');
   TAB_DIR = dir;
-  // The visible page and selected tab are updated synchronously. The URL hash is
-  // only a deep-link/history mirror; rendering never depends on hashchange firing.
+  // Update app state first, then mirror it into the URL without emitting a
+  // hashchange event. location.replace('#...') emits hashchange asynchronously;
+  // that delayed route could overwrite a newer tab tap with stale navigation.
   if (cur !== null) closeConv();
   tab = k;
-  if (location.hash !== '#' + hh) location.replace('#' + hh);
+  const nextHash = '#' + hh;
+  if (location.hash !== nextHash) history.replaceState(null, '', location.pathname + location.search + nextHash);
+  LAST_HASH = nextHash;
   render();
 }
 
