@@ -3371,6 +3371,22 @@ h2 {
 
 .comm-page{box-sizing:border-box;width:100%;padding:0 16px 16px;min-width:0}.comm-page>*{box-sizing:border-box;max-width:100%}.comm-page h2{margin:24px 0 16px}.comm-page>.field{display:block;width:100%;min-width:0;margin:0 0 12px;border-radius:18px}.comm-page .comm-filter{grid-template-columns:repeat(3,minmax(0,1fr));width:100%;margin:12px 0 20px;padding:4px;gap:4px}.comm-page .comm-filter button{min-width:0;padding:11px 5px;white-space:nowrap}.comm-page .comm-card{width:100%;margin:10px 0;padding:14px 15px;border-radius:20px}.comm-page .comm-hero{width:100%;margin:8px 0 20px;box-sizing:border-box}.comm-page .sec{margin:24px 0 10px}.comm-page .comm-empty{width:100%;margin:14px 0 0;box-sizing:border-box}
 .comm-hero{display:flex;align-items:center;gap:13px;padding:17px;margin:8px 0 20px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(125deg,rgba(37,116,220,.18),rgba(35,54,88,.12));box-shadow:0 10px 30px rgba(0,0,0,.12)}.comm-orb{width:54px;height:54px;flex:0 0 54px;border-radius:18px;display:grid;place-items:center;background:rgba(45,139,255,.18);color:#55adff}.comm-hero>div:nth-child(2){flex:1;min-width:0}.comm-hero b{font-size:15px}.comm-hero p,.comm-card p,.comm-empty p{margin:4px 0 0;color:var(--muted);font-size:12px;line-height:1.45}.comm-hero .pill{flex:0 0 auto}.comm-filter{margin:12px 0 18px}.comm-card{padding:14px;margin:9px 0;border:1px solid var(--line);border-radius:19px;background:var(--surface,rgba(255,255,255,.035));box-shadow:0 6px 20px rgba(0,0,0,.08)}.comm-card-top{display:flex;align-items:center;gap:12px;cursor:pointer}.comm-card-copy{display:flex;flex-direction:column;gap:3px;min-width:0}.comm-card-copy b{font-size:15px}.comm-card-copy small,.comm-card-foot{font-size:11px;color:var(--muted)}.comm-card p{margin:10px 0 12px}.comm-card-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}.comm-empty{text-align:center;padding:34px 18px;border:1px dashed var(--line);border-radius:20px;margin-top:14px}.comm-empty-icon{width:58px;height:58px;margin:0 auto 12px;display:grid;place-items:center;border-radius:20px;background:rgba(45,139,255,.15);color:#55adff}.comm-empty>b{font-size:15px}.comm-empty .pill{margin-top:14px}
+
+/* First-time Google profile setup */
+#googleSetup{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(4,8,18,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#googleSetup[hidden]{display:none}
+#googleSetup .gs-card{width:min(100%,430px);padding:28px 22px;border:1px solid var(--line,rgba(255,255,255,.12));border-radius:26px;background:var(--panel,#101923);box-shadow:0 24px 80px rgba(0,0,0,.45)}
+#googleSetup h2{margin:0 0 8px;font-size:25px;letter-spacing:-.5px}
+#googleSetup p{margin:0 0 22px;color:var(--muted,#9aa8ba);line-height:1.5;font-size:14px}
+#googleSetup label{display:block;margin:14px 0 7px;font-size:13px;color:var(--muted,#9aa8ba)}
+#googleSetup input{width:100%;min-height:50px;padding:0 15px;border:1px solid var(--line,rgba(255,255,255,.15));border-radius:14px;background:var(--field,rgba(255,255,255,.06));color:var(--text,#fff);font:inherit;outline:none}
+#googleSetup input:focus{border-color:#5b9dff;box-shadow:0 0 0 3px rgba(65,145,255,.14)}
+#googleSetup .gs-handle{display:flex;align-items:center;gap:9px}
+#googleSetup .gs-handle span{font-size:18px;color:#83b8ff}
+#googleSetup .gs-status{display:block;min-height:20px;margin:8px 0 14px;color:var(--muted,#9aa8ba);font-size:12px}
+#googleSetup .gs-status.bad{color:#ff8585}
+#googleSetup button{width:100%;min-height:50px;border:0;border-radius:15px;background:linear-gradient(110deg,#398cff,#765cff);color:white;font-weight:700;font-size:15px}
+#googleSetup button:disabled{opacity:.55}
 </style>
 <script>
 try {
@@ -3425,6 +3441,19 @@ try {
   </div>
   <p class="foot"><a href="https://cosmicpioneer.com" target="_blank" rel="noopener noreferrer">CosmicPioneer.com</a></p>
 </section>
+
+<div id="googleSetup" hidden>
+  <div class="gs-card">
+    <h2>Welcome to Cosmic Chat</h2>
+    <p>One last step. Choose the name and unique username people will use to find you.</p>
+    <label for="gsName">Display name</label>
+    <input id="gsName" maxlength="60" autocomplete="name" placeholder="Your name">
+    <label for="gsUsername">Your username</label>
+    <div class="gs-handle"><span>@</span><input id="gsUsername" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="cosmicpioneer"></div>
+    <small id="gsStatus" class="gs-status">3–20 characters. Start with a letter; use letters, numbers or underscores.</small>
+    <button id="gsContinue" type="button">Continue to Cosmic Chat</button>
+  </div>
+</div>
 
 <div class="app" id="app" hidden>
   <div class="glass-top" aria-hidden="true"></div>
@@ -7960,6 +7989,77 @@ $('#name').oninput = e => {
   }
 };
 
+let pendingGoogleSetupSession = null;
+let googleSetupBusy = false;
+const showGoogleUsernameSetup = session => {
+  pendingGoogleSetupSession = session;
+  const meta = session.user.user_metadata || {};
+  $('#gsName').value = String(meta.full_name || meta.name || '').slice(0,60);
+  const suggested = unSug($('#gsName').value) || ('cosmic_' + session.user.id.slice(0,8));
+  $('#gsUsername').value = suggested.slice(0,20);
+  $('#gsStatus').textContent = '3–20 characters. Start with a letter; use letters, numbers or underscores.';
+  $('#gsStatus').className = 'gs-status';
+  $('#googleSetup').hidden = false;
+  $('#auth').hidden = true;
+  $('#app').hidden = true;
+  activeUserId = null;
+};
+const validateGoogleUsername = () => {
+  const value = unClean($('#gsUsername').value);
+  $('#gsUsername').value = value;
+  const status = $('#gsStatus');
+  if (!unOk(value)) {
+    status.textContent = 'Use 3–20 characters, start with a letter, and use only letters, numbers or underscores.';
+    status.className = 'gs-status bad';
+    return false;
+  }
+  status.textContent = 'Looks good. Username availability will be checked when you continue.';
+  status.className = 'gs-status';
+  return true;
+};
+$('#gsUsername').addEventListener('input', validateGoogleUsername);
+$('#gsContinue').onclick = async () => {
+  if (googleSetupBusy || !pendingGoogleSetupSession || !sb) return;
+  const username = unClean($('#gsUsername').value);
+  const displayName = $('#gsName').value.trim().slice(0,60);
+  if (!displayName) { $('#gsName').focus(); toast('Enter your display name.'); return; }
+  if (!validateGoogleUsername()) { $('#gsUsername').focus(); return; }
+  googleSetupBusy = true;
+  const button = $('#gsContinue');
+  button.disabled = true;
+  button.textContent = 'Creating your profile…';
+  try {
+    const session = pendingGoogleSetupSession;
+    const meta = session.user.user_metadata || {};
+    const payload = {
+      id: session.user.id,
+      username,
+      display_name: displayName,
+      ...(meta.avatar_url || meta.picture ? { avatar_url: meta.avatar_url || meta.picture } : {})
+    };
+    const { error } = await sb.from('profiles').upsert(payload, { onConflict: 'id' });
+    if (error) {
+      if (error.code === '23505' || /profiles_username_key|duplicate key|unique constraint/i.test(error.message || '')) {
+        $('#gsStatus').textContent = 'That username is already taken. Please choose another.';
+        $('#gsStatus').className = 'gs-status bad';
+        $('#gsUsername').focus();
+        return;
+      }
+      throw error;
+    }
+    pendingGoogleSetupSession = null;
+    $('#googleSetup').hidden = true;
+    await activateSession(session);
+  } catch (e) {
+    console.error('Google profile setup failed:', e);
+    toast(e.message || 'Could not save your profile. Please try again.');
+  } finally {
+    googleSetupBusy = false;
+    button.disabled = false;
+    button.textContent = 'Continue to Cosmic Chat';
+  }
+};
+
 const enter = () => {
   haptic('success');
   $('#auth').hidden = true;
@@ -8222,6 +8322,12 @@ async function activateSession(session) {
         .select('id, username, display_name, avatar_url, bio')
         .eq('id', uid).maybeSingle();
       if (error) throw new Error('Profile lookup failed: ' + error.message);
+      const authProvider = session.user.app_metadata?.provider || '';
+      const isGoogleUser = authProvider === 'google' || (session.user.identities || []).some(x => x.provider === 'google');
+      if (isGoogleUser && (!profile || !profile.username || String(profile.username).startsWith('user_'))) {
+        showGoogleUsernameSetup(session);
+        return;
+      }
       if (!profile) {
         const meta = session.user.user_metadata || {};
         const payload = {
