@@ -8051,9 +8051,15 @@ $('#gsContinue').onclick = async () => {
       data: { cosmic_username_completed: true }
     });
     if (metadataError) throw metadataError;
+    // updateUser returns the refreshed user metadata. Do not pass the stale
+    // OAuth callback session to activateSession, or onboarding will appear again.
+    const completedUser = updatedAuth?.user || {
+      ...session.user,
+      user_metadata: { ...(session.user.user_metadata || {}), cosmic_username_completed: true }
+    };
     pendingGoogleSetupSession = null;
     $('#googleSetup').hidden = true;
-    await activateSession(session);
+    await activateSession({ ...session, user: completedUser });
   } catch (e) {
     console.error('Google profile setup failed:', e);
     toast(e.message || 'Could not save your profile. Please try again.');
