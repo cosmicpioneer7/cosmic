@@ -6843,21 +6843,43 @@ function sheet(...c) {
 function newChat() {
   const search = el('input', { class: 'field', placeholder: 'Find people by username or name', autocomplete: 'off' });
   const resultsBox = el('div');
-  let searchTimer;
+  let searchTimer, searchRequest = 0;
   const runSearch = async () => {
-    const q = search.value.trim().replace(/^@/, '');
-    if (q.length < 2) { resultsBox.replaceChildren(el('p', { class: 'empty' }, 'Enter at least 2 characters to find people.')); return; }
+    const requestId = ++searchRequest;
+    const q = search.value.trim().replace(/^@+/, '').toLowerCase().replace(/[^a-z0-9_ ]/g, '').trim();
+    if (!q) { resultsBox.replaceChildren(el('p', { class: 'empty' }, 'Type a username or display name to search all Cosmic Chat users.')); return; }
+    if (!sb || !activeUserId) { resultsBox.replaceChildren(el('p', { class: 'empty' }, 'Please sign in again to search users.')); return; }
     resultsBox.replaceChildren(el('p', { class: 'empty' }, 'Searching Cosmic Chat users…'));
-    const { data, error } = await sb.from('profiles')
-      .select('id, username, display_name, avatar_url, bio')
-      .or('username.ilike.%' + q.replace(/[%_,]/g, '') + '%,display_name.ilike.%' + q.replace(/[%_,]/g, '') + '%')
-      .neq('id', activeUserId).limit(20);
-    if (error) { resultsBox.replaceChildren(el('p', { class: 'empty' }, 'Search failed. Please try again.')); return; }
-    const people = data || [];
-    people.forEach(profile => { U[profile.id] = { n: profile.display_name || profile.username, username: profile.username, img: profile.avatar_url || '', bio: profile.bio || '', on: false }; });
-    resultsBox.replaceChildren(...(people.length ? people.map(profile => row(av(profile.display_name || profile.username, false, 42, profile.avatar_url), profile.display_name || profile.username, '@' + profile.username, null, () => dm(profile.id))) : [el('p', { class: 'empty' }, 'No matching Cosmic Chat users found.') ]));
+    try {
+      // Search username and display name separately. This avoids fragile
+      // PostgREST .or() filter parsing and supports one-character searches.
+      const pattern = '%' + q.replace(/[%_\\]/g, '') + '%';
+      const [usernameResult, nameResult] = await Promise.all([
+        sb.from('profiles').select('id, username, display_name, avatar_url, bio')
+          .ilike('username', pattern).neq('id', activeUserId).limit(30),
+        sb.from('profiles').select('id, username, display_name, avatar_url, bio')
+          .ilike('display_name', pattern).neq('id', activeUserId).limit(30)
+      ]);
+      if (requestId !== searchRequest) return;
+      if (usernameResult.error) throw usernameResult.error;
+      if (nameResult.error) throw nameResult.error;
+      const byId = new Map();
+      [...(usernameResult.data || []), ...(nameResult.data || [])].forEach(profile => byId.set(profile.id, profile));
+      const people = [...byId.values()].sort((a, b) => {
+        const au = (a.username || '').toLowerCase(), bu = (b.username || '').toLowerCase();
+        const aStarts = au.startsWith(q), bStarts = bu.startsWith(q);
+        return aStarts === bStarts ? au.localeCompare(bu) : aStarts ? -1 : 1;
+      }).slice(0, 30);
+      people.forEach(profile => { U[profile.id] = { n: profile.display_name || profile.username, username: profile.username, img: profile.avatar_url || '', bio: profile.bio || '', on: cosmicOnlineIds.has(profile.id) }; });
+      resultsBox.replaceChildren(...(people.length ? people.map(profile => row(av(profile.display_name || profile.username, false, 42, profile.avatar_url), profile.display_name || profile.username, '@' + profile.username, null, () => dm(profile.id))) : [el('p', { class: 'empty' }, 'No matching Cosmic Chat users found.')]));
+    } catch (error) {
+      if (requestId !== searchRequest) return;
+      console.error('User search failed:', error);
+      resultsBox.replaceChildren(el('p', { class: 'empty' }, 'Search failed: ' + (error.message || 'Please try again.')));
+    }
   };
-  search.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 300); });
+  search.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 180); });
+  search.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(searchTimer); runSearch(); } });
   sheet(el('b', {}, 'New chat'), search, resultsBox);
   resultsBox.append(el('p', { class: 'empty' }, 'Search for someone by username or display name.'));
   setTimeout(() => search.focus(), 100);
