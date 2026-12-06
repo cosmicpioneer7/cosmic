@@ -8047,6 +8047,10 @@ $('#gsContinue').onclick = async () => {
       }
       throw error;
     }
+    const { data: updatedAuth, error: metadataError } = await sb.auth.updateUser({
+      data: { cosmic_username_completed: true }
+    });
+    if (metadataError) throw metadataError;
     pendingGoogleSetupSession = null;
     $('#googleSetup').hidden = true;
     await activateSession(session);
@@ -8324,7 +8328,10 @@ async function activateSession(session) {
       if (error) throw new Error('Profile lookup failed: ' + error.message);
       const authProvider = session.user.app_metadata?.provider || '';
       const isGoogleUser = authProvider === 'google' || (session.user.identities || []).some(x => x.provider === 'google');
-      if (isGoogleUser && (!profile || !profile.username || String(profile.username).startsWith('user_'))) {
+      const googleUsernameCompleted = session.user.user_metadata?.cosmic_username_completed === true;
+      // Use an explicit completion marker rather than guessing from an existing profile.
+      // This also catches Google accounts whose profile row was created before onboarding.
+      if (isGoogleUser && !googleUsernameCompleted) {
         showGoogleUsernameSetup(session);
         return;
       }
