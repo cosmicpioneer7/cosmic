@@ -4078,7 +4078,7 @@ function profilePopup(c) {
 
 const rowChat = c => press(c, row(
   avTap(av(title(c), !c.g && !c.self && U[c.m[0]].on, 0, chatImg(c)), () => profilePopup(c), 'View ' + title(c) + ' profile'),
-  title(c),
+  (!c.g && !c.self ? verifiedName(title(c), U[c.m[0]]?.verified) : title(c)),
   c.draft ? [el('span', { style: 'color:var(--accent)' }, 'Draft: '), c.draft] : (() => {
     const lm = last(c);
     return lm && lm.f === 'me'
@@ -4761,7 +4761,7 @@ function groupInfo(id) {
   const top = el('div', { class: 'ginfo' }, adm ? el('button', { class: 'avbtn', 'aria-label': 'Change photo', onclick: () => { haptic('tap'); pf.click(); } }, pic, el('span', { class: 'cam' }, ic('plus', 16))) : pic, pf, el('b', { class: 'gname' }, title(c)), el('small', {}, (c.k ? c.desc + ' · ' + fmtN(c.n) : ids.length) + ' members'));
   const mem = ids.map(k => {
     const isA = c.adm.includes(k), isM = (c.mod || []).includes(k), nm = k === 'me' ? 'You' : U[k].n;
-    const r = row(av(nm, k !== 'me' && U[k]?.on, 0, k === 'me' ? P.img : U[k]?.img), nm, isA ? 'Admin' : isM ? 'Moderator' : 'Member', null, () => k === 'me' ? closeSheet(() => go('profile')) : userProfileSheet(k, () => groupInfo(id)));
+    const r = row(av(nm, k !== 'me' && U[k]?.on, 0, k === 'me' ? P.img : U[k]?.img), k === 'me' ? nm : verifiedName(nm, U[k]?.verified), isA ? 'Admin' : isM ? 'Moderator' : 'Member', null, () => k === 'me' ? closeSheet(() => go('profile')) : userProfileSheet(k, () => groupInfo(id)));
     if (k !== 'me') hold(r, () => memberSheet(c, k));
     return r;
   });
@@ -5373,7 +5373,7 @@ const addUser = () => {
     if (!activeUserId) return toast('Please sign in again.');
     try {
       const { data: person, error: lookupError } = await sb.from('profiles')
-        .select('id,username,display_name,avatar_url,bio').eq('username', username).maybeSingle();
+        .select('id,username,display_name,avatar_url,bio,is_verified').eq('username', username).maybeSingle();
       if (lookupError) throw lookupError;
       if (!person) return toast('No user found with that username.');
       if (person.id === activeUserId) return toast("You can't add yourself.");
@@ -5393,7 +5393,7 @@ const addUser = () => {
       }
       const { error: insertError } = await sb.from('friend_requests').insert({ sender_id: activeUserId, recipient_id: person.id });
       if (insertError) throw insertError;
-      U[person.id] = { n: person.display_name || person.username, username: person.username, user: person.username, img: person.avatar_url || '', bio: person.bio || '', on: false };
+      U[person.id] = { n: person.display_name || person.username, username: person.username, user: person.username, img: person.avatar_url || '', bio: person.bio || '', verified: !!person.is_verified, on: false };
       await loadFriends();
       haptic('success');
       toast('Friend request sent to @' + username);
@@ -5426,10 +5426,10 @@ async function loadFriends() {
   ].filter(id => id !== activeUserId))];
   if (ids.length) {
     const { data: people, error } = await sb.from('profiles')
-      .select('id,username,display_name,avatar_url,bio').in('id', ids);
+      .select('id,username,display_name,avatar_url,bio,is_verified').in('id', ids);
     if (error) throw error;
     (people || []).forEach(p => {
-      U[p.id] = { n:p.display_name || p.username, username:p.username, user:p.username, img:p.avatar_url || '', bio:p.bio || '', on:cosmicOnlineIds.has(p.id) };
+      U[p.id] = { n:p.display_name || p.username, username:p.username, user:p.username, img:p.avatar_url || '', bio:p.bio || '', verified:!!p.is_verified, on:cosmicOnlineIds.has(p.id) };
     });
   }
   F = new Set(friendships.map(x => x.user_low === activeUserId ? x.user_high : x.user_low));
@@ -6595,7 +6595,7 @@ function head() {
   if (!c) return;
   const p = !c.g && !c.self && U[c.m[0]];
   $('#hav').replaceChildren(av(title(c), p && p.on, 38, chatImg(c)));
-  $('#ht').textContent = title(c);
+  $('#ht').replaceChildren(!c.g && !c.self ? verifiedName(title(c), U[c.m[0]]?.verified) : document.createTextNode(title(c)));
   $('#hs').textContent = typer ? (c.g ? typer + ' is typing…' : 'typing…') : c.k ? fmtN(c.n) + ' members' : c.g ? ['You', ...c.m.map(k => U[k].n)].join(', ') : c.self ? 'Message yourself' : p && p.on ? 'online' : 'offline';
   $('#hx').replaceChildren(
     el('button', { class: 'ib', 'aria-label': 'Search in chat', onclick: () => { haptic('tap'); chatSearch(); } }, ic('search', 21)),
