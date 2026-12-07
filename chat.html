@@ -19,6 +19,8 @@
   --muted: #8696a0;
   --grad: #1d5fae;
   --accent: #53a6fa;
+  --verified-blue: #155EAA;
+  --verified-check: #FFFFFF;
   --onaccent: #fff;
   --danger: #ff7a90;
   --read: #53bdeb;
@@ -34,6 +36,8 @@
   --muted: #5f6784;
   --grad: #4a6fa5;
   --accent: #3d5f94;
+  --verified-blue: #168BFF;
+  --verified-check: #FFFFFF;
   --onaccent: #fff;
   --read: #2f6fb5;
   --chip: rgba(61,95,148,.12);
@@ -3988,7 +3992,7 @@ const verifiedName = (name, verified) => {
   wrap.append(name);
   if (verified) {
     const badge = el('span', { title: 'Verified account', 'aria-label': 'Verified account', role: 'img', style: 'display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;flex:0 0 18px;vertical-align:middle' });
-    badge.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#168BFF"/><path d="m5.8 12.3 4.1 4.1 8.4-8.6" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    badge.innerHTML = '<svg class="cosmic-verified-mark" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="var(--verified-blue)"/><path d="m5.8 12.3 4.1 4.1 8.4-8.6" fill="none" stroke="var(--verified-check)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     wrap.append(badge);
   }
   return wrap;
