@@ -3983,6 +3983,7 @@ const tm = t => new Date(t).toLocaleTimeString(loc(), { hour: ST.time24 ? '2-dig
 const fmtN = n => n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'k' : n;
 const btn = (l, fn, alt) => el('button', { class: 'pill' + (alt ? ' alt' : ''), onclick: e => { e.stopPropagation(); haptic('tap'); fn(e); } }, l);
 const sec = (t, a) => a.length ? [el('div', { class: 'sec' }, t), ...a] : [];
+const verifiedName = (name, verified) => el('span', { style: 'display:inline-flex;align-items:center;gap:5px' }, name, verified ? el('span', { title: 'Verified account', 'aria-label': 'Verified account', style: 'display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;background:#159BFA;color:#06111f;font-size:12px;font-weight:900;line-height:1;flex:0 0 17px' }, '✓') : null);
 const row = (a, t, s, right, fn, silentHaptic = false) => {
   const body = [a, el('div', { class: 'g' }, el('b', {}, t), el('div', { class: 'sub' }, s || '')), right || null];
   return fn ? el('button', { class: 'row', onclick: e => { if (!silentHaptic) haptic('tap'); fn(e); } }, ...body) : el('div', { class: 'row' }, ...body);
@@ -6855,9 +6856,9 @@ function newChat() {
       // PostgREST .or() filter parsing and supports one-character searches.
       const pattern = '%' + q.replace(/[%_\\]/g, '') + '%';
       const [usernameResult, nameResult] = await Promise.all([
-        sb.from('profiles').select('id, username, display_name, avatar_url, bio')
+        sb.from('profiles').select('id, username, display_name, avatar_url, bio, is_verified')
           .ilike('username', pattern).neq('id', activeUserId).limit(30),
-        sb.from('profiles').select('id, username, display_name, avatar_url, bio')
+        sb.from('profiles').select('id, username, display_name, avatar_url, bio, is_verified')
           .ilike('display_name', pattern).neq('id', activeUserId).limit(30)
       ]);
       if (requestId !== searchRequest) return;
@@ -6870,8 +6871,8 @@ function newChat() {
         const aStarts = au.startsWith(q), bStarts = bu.startsWith(q);
         return aStarts === bStarts ? au.localeCompare(bu) : aStarts ? -1 : 1;
       }).slice(0, 30);
-      people.forEach(profile => { U[profile.id] = { n: profile.display_name || profile.username, username: profile.username, img: profile.avatar_url || '', bio: profile.bio || '', on: cosmicOnlineIds.has(profile.id) }; });
-      resultsBox.replaceChildren(...(people.length ? people.map(profile => row(av(profile.display_name || profile.username, false, 42, profile.avatar_url), profile.display_name || profile.username, '@' + profile.username, null, () => dm(profile.id))) : [el('p', { class: 'empty' }, 'No matching Cosmic Chat users found.')]));
+      people.forEach(profile => { U[profile.id] = { n: profile.display_name || profile.username, username: profile.username, img: profile.avatar_url || '', bio: profile.bio || '', verified: !!profile.is_verified, on: cosmicOnlineIds.has(profile.id) }; });
+      resultsBox.replaceChildren(...(people.length ? people.map(profile => row(av(profile.display_name || profile.username, false, 42, profile.avatar_url), verifiedName(profile.display_name || profile.username, profile.is_verified), '@' + profile.username, null, () => dm(profile.id))) : [el('p', { class: 'empty' }, 'No matching Cosmic Chat users found.')]));
     } catch (error) {
       if (requestId !== searchRequest) return;
       console.error('User search failed:', error);
