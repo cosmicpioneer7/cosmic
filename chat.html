@@ -3985,7 +3985,7 @@ const btn = (l, fn, alt) => el('button', { class: 'pill' + (alt ? ' alt' : ''), 
 const sec = (t, a) => a.length ? [el('div', { class: 'sec' }, t), ...a] : [];
 const verifiedName = (name, verified) => el('span', { style: 'display:inline-flex;align-items:center;gap:5px' }, name, verified ? el('span', { title: 'Verified account', 'aria-label': 'Verified account', style: 'display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;background:#159BFA;color:#06111f;font-size:12px;font-weight:900;line-height:1;flex:0 0 17px' }, '✓') : null);
 const row = (a, t, s, right, fn, silentHaptic = false) => {
-  const body = [a, el('div', { class: 'g' }, el('b', {}, t), el('div', { class: 'sub' }, s || '')), right || null];
+  const body = [a, el('div', { class: 'g' }, el('b', {}, typeof t === 'string' ? t : t), el('div', { class: 'sub' }, s || '')), right || null];
   return fn ? el('button', { class: 'row', onclick: e => { if (!silentHaptic) haptic('tap'); fn(e); } }, ...body) : el('div', { class: 'row' }, ...body);
 };
 
@@ -4119,7 +4119,7 @@ function userProfileSheet(k, backFn) {
   const bigAv = avTap(av(u.n, u.on, 88, u.img), () => viewProfilePhoto(u.n, u.img || null, () => userProfileSheet(k, backFn)), 'View ' + u.n + ' profile photo');
   const top = el('div', { class: 'ginfo' },
     hasStory ? el('div', { class: 'ring' }, bigAv) : bigAv,
-    el('b', { class: 'gname' }, u.n),
+    el('b', { class: 'gname' }, verifiedName(u.n, u.verified)),
     el('small', {}, '@' + (u.username || u.user || u.n.toLowerCase())),
     el('small', { style: u.on ? 'color:var(--accent)' : '' }, u.on ? 'Online' : (u.seen || 'Offline')),
     hasStory ? btn('View story', () => closeSheet(() => viewStory(k)), 1) : null
@@ -4171,7 +4171,7 @@ function userProfileSheet(k, backFn) {
 
 const rowPerson = k => row(
   av(U[k]?.n || 'Cosmic user', U[k]?.on, 42, U[k]?.img),
-  U[k]?.n || 'Cosmic user',
+  verifiedName(U[k]?.n || 'Cosmic user', U[k]?.verified),
   U[k]?.on ? 'Online' : (S.has(k) ? 'Request sent' : 'Offline'),
   btn('Message', () => dm(k)),
   () => userProfileSheet(k)
@@ -4252,11 +4252,11 @@ async function loadConversations() {
 
   const allMemberIds = [...new Set((memberResult.data || []).map(x => x.user_id))];
   const profileResult = allMemberIds.length
-    ? await sb.from('profiles').select('id, username, display_name, avatar_url, bio').in('id', allMemberIds)
+    ? await sb.from('profiles').select('id, username, display_name, avatar_url, bio, is_verified').in('id', allMemberIds)
     : { data: [], error: null };
   if (profileResult.error) throw profileResult.error;
   (profileResult.data || []).forEach(profile => {
-    U[profile.id] = { n: profile.display_name || profile.username, username: profile.username, img: profile.avatar_url || '', bio: profile.bio || '', on: cosmicOnlineIds.has(profile.id) };
+    U[profile.id] = { n: profile.display_name || profile.username, username: profile.username, img: profile.avatar_url || '', bio: profile.bio || '', verified: !!profile.is_verified, on: cosmicOnlineIds.has(profile.id) };
   });
 
   const memberMap = new Map();
@@ -4324,9 +4324,9 @@ async function loadCommunities() {
       memberRows = mr.data || []; messageRows = xr.data || [];
       const profileIds = [...new Set(memberRows.map(x => x.user_id))];
       if (profileIds.length) {
-        const pr = await sb.from('profiles').select('id,username,display_name,avatar_url,bio').in('id', profileIds);
+        const pr = await sb.from('profiles').select('id,username,display_name,avatar_url,bio,is_verified').in('id', profileIds);
         if (pr.error) throw pr.error;
-        (pr.data || []).forEach(p => { U[p.id] = { n:p.display_name || p.username, username:p.username, img:p.avatar_url || '', bio:p.bio || '', on:cosmicOnlineIds.has(p.id) }; });
+        (pr.data || []).forEach(p => { U[p.id] = { n:p.display_name || p.username, username:p.username, img:p.avatar_url || '', bio:p.bio || '', verified:!!p.is_verified, on:cosmicOnlineIds.has(p.id) }; });
       }
     }
     const byMembers = new Map(), byMessages = new Map();
@@ -4844,7 +4844,7 @@ function inviteSheet(c) {
     el('b', {}, 'Invite friends to ' + title(c)),
     ...(cand.length ? cand.map(k => {
       const done = c.inv.includes(k);
-      return row(av(U[k].n, U[k].on, 0, U[k].img), U[k].n, done ? 'Invite sent' : U[k].on ? 'Online' : 'Offline', btn(done ? 'Invited' : 'Invite', () => {
+      return row(av(U[k].n, U[k].on, 0, U[k].img), verifiedName(U[k].n, U[k].verified), done ? 'Invite sent' : U[k].on ? 'Online' : 'Offline', btn(done ? 'Invited' : 'Invite', () => {
         if (done) return;
         c.inv.push(k);
         haptic('warn');
@@ -5277,7 +5277,7 @@ function viewStory(w0) {
         pause();
         box.append(el('div', { class: 'seenlist', onclick: x => x.stopPropagation() },
           el('div', { class: 't' }, el('b', {}, 'Seen by ' + v.length), el('button', { class: 'ib', 'aria-label': 'Close', onclick: x => { haptic('soft'); x.currentTarget.closest('.seenlist').remove(); resume(); } }, '\u00d7')),
-          ...(v.length ? v.map(k => row(av(U[k].n, 0, 40, U[k].img), U[k].n, 'Viewed ' + ago(s.t), s.lk && s.lk[k] ? el('span', { style: 'font-size:24px' }, s.lk[k]) : null)) : [el('p', { class: 'empty' }, 'No views yet')])
+          ...(v.length ? v.map(k => row(av(U[k].n, 0, 40, U[k].img), verifiedName(U[k].n, U[k].verified), 'Viewed ' + ago(s.t), s.lk && s.lk[k] ? el('span', { style: 'font-size:24px' }, s.lk[k]) : null)) : [el('p', { class: 'empty' }, 'No views yet')])
         ));
       } }, '\u{1F441}  Seen by ' + v.length));
     }
@@ -6206,7 +6206,7 @@ function vProfile(v) {
           const { data, error } = await sb.from('profiles')
             .update({ username: nu, display_name: nextName, bio: nextBio, updated_at: new Date().toISOString() })
             .eq('id', activeUserId)
-            .select('id, username, display_name, avatar_url, bio')
+            .select('id, username, display_name, avatar_url, bio, is_verified')
             .single();
           if (error) throw error;
           P.name = data.display_name || nextName;
@@ -6214,7 +6214,7 @@ function vProfile(v) {
           P.user = data.username;
           P.bio = data.bio || '';
           P.img = data.avatar_url || P.img;
-          U.me = { n: P.name, username: P.user, img: P.img, on: true };
+          U.me = { n: P.name, username: P.user, img: P.img, verified: !!data.is_verified, on: true };
           haptic('success');
           toast('Profile saved successfully');
           render();
@@ -6470,11 +6470,11 @@ function setupCosmicPresence() {
       const existing = U[profile.id] || {};
       U[profile.id] = { ...existing, n: profile.display_name || profile.username || existing.n || 'Cosmic user',
         username: profile.username || existing.username, user: profile.username || existing.user,
-        img: profile.avatar_url || '', bio: profile.bio || '', on: existing.on || false };
+        img: profile.avatar_url || '', bio: profile.bio || '', verified: !!profile.is_verified, on: existing.on || false };
       if (profile.id === activeUserId) {
         P.name = profile.display_name || P.name; P.user = profile.username || P.user;
         P.username = P.user; P.bio = profile.bio || ''; P.img = profile.avatar_url || null;
-        U.me = { ...(U.me || {}), n: P.name, username: P.user, img: P.img, on: true };
+        U.me = { ...(U.me || {}), n: P.name, username: P.user, img: P.img, verified: !!profile.is_verified, on: true };
         syncProfileTab();
       }
       if (!$('#app').hidden) render();
@@ -6640,7 +6640,7 @@ function msgs(force) {
     prevF = m.f;
     const b = el('div', { class: 'b ' + (me ? 'me' : 'th') + (first ? ' first' : '') + (m.del ? ' gone' : '') + ((m.img || m.imgs) && !m.b && !m.del && !m.once ? ' pic' : '') + (m.stk && !m.del ? ' stkb' : '') + (m.id === c.fresh ? ' bin' : ''), 'data-id': m.id || '' });
     if (c.g && !me && first) {
-      b.append(el('div', { class: 'who', style: 'color:hsl(' + hue(U[m.f].n) + ' 80% 72%);cursor:pointer', onclick: e => { e.stopPropagation(); haptic('tap'); userProfileSheet(m.f); } }, U[m.f].n));
+      b.append(el('div', { class: 'who', style: 'color:hsl(' + hue(U[m.f].n) + ' 80% 72%);cursor:pointer', onclick: e => { e.stopPropagation(); haptic('tap'); userProfileSheet(m.f); } }, verifiedName(U[m.f].n, U[m.f].verified)));
     }
     const meta = el('span', { class: 'meta' });
     meta.append(m.st ? '★ ' : '', m.ed ? 'edited ' : '', tm(m.t));
@@ -7522,7 +7522,7 @@ function settings(sub = 'home', navDir = '') {
         el('div', { class: 'seg' }, bF, bS),
         el('div', { class: 'pv-top' },
           av(P.name, seen && ST.online ? 1 : 0, 52, photo ? P.img : null),
-          el('div', { class: 'g' }, el('b', {}, P.name), el('small', {}, !seen ? 'last seen recently' : ST.online ? 'online' : 'last seen today at ' + tm(Date.now() - 36e5)))
+          el('div', { class: 'g' }, el('b', {}, verifiedName(P.name, !!U.me?.verified)), el('small', {}, !seen ? 'last seen recently' : ST.online ? 'online' : 'last seen today at ' + tm(Date.now() - 36e5)))
         ),
         el('div', { class: 'pv-list' },
           el('span', {}, 'Profile photo: ', el('b', {}, photo ? 'visible' : 'hidden')),
